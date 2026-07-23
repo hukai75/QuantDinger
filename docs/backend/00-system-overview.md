@@ -33,11 +33,16 @@ Evidence labels used below: **代码确认** is verified in the linked current-b
 
 ```mermaid
 flowchart LR
-    human["Human API clients"] --> api["API process\napp/routes + app/openapi"]
-    agent["Agent Gateway clients"] --> gateway["Agent Gateway\n/api/agent/v1"]
-    api --> services["Services and adapters"]
+    human["Human API clients"] --> human_api
+    agent["Agent Gateway clients"] --> gateway
+    subgraph api_process["API process"]
+        direction TB
+        human_api["Human API\napp/routes + app/openapi"]
+        gateway["Agent Gateway\n/api/agent/v1 (mounted route surface)"]
+    end
+    human_api --> services["Services and adapters"]
     gateway --> services
-    api --> commands["Strategy command rows"]
+    human_api --> commands["Strategy command rows"]
     commands --> trading["Trading worker\nstrategy runtime + exchange services"]
     scheduler["Scheduler worker\nlong-lived scheduler services"] --> services
     beat["Celery Beat\nperiodic dispatch"] --> jobs["redis-jobs\nCelery broker/result tier"]
@@ -45,7 +50,7 @@ flowchart LR
     jobs --> celery["Celery worker\nfinite tasks"]
     celery --> services
     services --> cache["redis\nevictable application cache"]
-    api --> pg["PostgreSQL\nsystem-of-record state"]
+    human_api --> pg["PostgreSQL\nsystem-of-record state"]
     gateway --> pg
     trading --> pg
     scheduler --> pg
