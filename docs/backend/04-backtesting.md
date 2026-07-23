@@ -32,7 +32,7 @@ Chart indicators are a different product: they are visual-only and cannot open, 
 
 ## Execution pipeline
 
-**代码确认 — verified Human request-to-result flow.** `POST /api/backtest/run` authenticates the human user, resolves code only through the user's source/strategy records, parses inputs, and calls `StrategyV2BacktestService.run()` ([`app/routes/backtest_center.py:60-116`](../../backend_api_python/app/routes/backtest_center.py#L60-L116)). The service compiles the V2 program, resolves the universe, computes a warmup-inclusive fetch start, rejects oversized provider windows before fetching, loads frames, runs the event simulation, adds benchmark/provenance/diagnostics, and (when `persist`) stores the result before returning `{result, runId}` ([`app/services/strategy_v2/service.py:141-298`](../../backend_api_python/app/services/strategy_v2/service.py#L141-L298)).
+**代码确认 — verified Human request-to-result flow.** `POST /api/backtest/run` authenticates the human user, accepts non-empty inline code directly or resolves a `sourceId`/`strategyId` through user-scoped lookups, parses inputs, and calls `StrategyV2BacktestService.run()` ([`app/routes/backtest_center.py:60-116`](../../backend_api_python/app/routes/backtest_center.py#L60-L116)). The service compiles the V2 program, resolves the universe, computes a warmup-inclusive fetch start, rejects oversized provider windows before fetching, loads frames, runs the event simulation, adds benchmark/provenance/diagnostics, and (when `persist`) stores the result before returning `(run_id, result)` to the route; the route sends an API data envelope that flattens result fields and adds `runId` ([`app/services/strategy_v2/service.py:141-298`](../../backend_api_python/app/services/strategy_v2/service.py#L141-L298), [`app/routes/backtest_center.py:114-116`](../../backend_api_python/app/routes/backtest_center.py#L114-L116)).
 
 ```mermaid
 sequenceDiagram
@@ -42,15 +42,15 @@ sequenceDiagram
     participant M as DataSourceFactory
     participant D as StrategyBacktestRepository
     H->>R: POST code/source + dates + assumptions
-    R->>S: owned source and normalized inputs
+    R->>S: inline code or owned source/strategy + normalized inputs
     S->>S: compile, resolve universe, enforce range
     S->>M: fetch warmup-inclusive OHLCV frames
     M-->>S: normalized closed-bar frames
     S->>S: event-driven Strategy API V2 simulation
     S->>D: persist result when persist=true
     D-->>S: runId
-    S-->>R: result + runId
-    R-->>H: synchronous success envelope
+    S-->>R: (runId, result)
+    R-->>H: data: {...result, runId}
 ```
 
 **代码确认。** Agent execution follows the same service pipeline only after request validation and job dispatch. `submit_job()` first inserts a queued durable job, then dispatches to Celery for supported backtests when enabled or to a bounded in-process thread pool otherwise; terminal success/failure is written back to the job row ([`app/routes/agent_v1/backtests.py:175-197`](../../backend_api_python/app/routes/agent_v1/backtests.py#L175-L197), [`app/utils/agent_jobs.py:76-161`](../../backend_api_python/app/utils/agent_jobs.py#L76-L161), [`app/tasks/agent_jobs.py:34-72`](../../backend_api_python/app/tasks/agent_jobs.py#L34-L72)).
@@ -61,7 +61,7 @@ sequenceDiagram
 
 **代码确认。** Warmup bars are converted to conservative calendar days by frequency; a rejected range reports selected/fetch days and either usable date suggestions or an explicit "warmup alone exceeds" outcome ([`app/services/backtest_limits.py:103-150`](../../backend_api_python/app/services/backtest_limits.py#L103-L150), [`backtest_limits.py:163-242`](../../backend_api_python/app/services/backtest_limits.py#L163-L242)). Script-source compilation exposes this policy to Human clients before a run ([`app/routes/script_source_routes.py:150-182`](../../backend_api_python/app/routes/script_source_routes.py#L150-L182)).
 
-**代码确认。** Commission and slippage normalize missing values to `0.0005`, preserve explicit zero commission, and clamp invalid/negative values to a non-negative default ([`app/services/backtest_execution.py:8-36`](../../backend_api_python/app/services/backtest_execution.py#L8-L36), [`tests/test_backtest_execution.py:7-16`](../../backend_api_python/tests/test_backtest_execution.py#L7-L16)). `backtest_presets` defines live-aligned and exploration defaults and never overwrites an explicit request field ([`app/services/backtest_presets.py:12-61`](../../backend_api_python/app/services/backtest_presets.py#L12-L61), [`tests/test_backtest_presets.py:8-25`](../../backend_api_python/tests/test_backtest_presets.py#L8-L25)). **待确认。** The inspected Human and Agent run routes do not call `apply_backtest_preset()`, so this document does not claim presets are currently active at either run entry point.
+**代码确认。** Commission and slippage normalize missing or invalid non-numeric values to `0.0005`, preserve explicit zero commission, and clamp negative numeric values to `0.0` ([`app/services/backtest_execution.py:8-36`](../../backend_api_python/app/services/backtest_execution.py#L8-L36), [`tests/test_backtest_execution.py:7-16`](../../backend_api_python/tests/test_backtest_execution.py#L7-L16)). `backtest_presets` defines live-aligned and exploration defaults and never overwrites an explicit request field ([`app/services/backtest_presets.py:12-61`](../../backend_api_python/app/services/backtest_presets.py#L12-L61), [`tests/test_backtest_presets.py:8-25`](../../backend_api_python/tests/test_backtest_presets.py#L8-L25)). **待确认。** The inspected Human and Agent run routes do not call `apply_backtest_preset()`, so this document does not claim presets are currently active at either run entry point.
 
 ## Cache and result handling
 
