@@ -23,7 +23,7 @@ material statement in the domain documents is labeled by its evidence level.
 | Human Web API | Browser-oriented `/api/...` registration, Human JWT/role checks, request/response mapping, and service handoff. | [Human Web API](01-human-web-api.md) |
 | Agent Gateway and MCP | `/api/agent/v1` machine identity, scopes, allowlists, audit, jobs, risk gates, and the external MCP-to-REST adapter. | [Agent Gateway and QuantDinger MCP](02-agent-gateway-and-mcp.md) |
 | Market data | Canonical market/instrument identity, symbol catalog and search, data-source/provider adapters, quotes, K-lines, and caching. | [Market Data](03-market-data.md) |
-| Backtesting | Human and Agent submissions, input preparation, historical data acquisition, finite execution, result caching, and isolation. | [Backtesting](04-backtesting.md) |
+| Backtesting | Human and Agent submissions, input preparation, historical data acquisition, finite execution, frame caching, result persistence/handling, and isolation. | [Backtesting](04-backtesting.md) |
 | Strategy runtime | Strategy lifecycle, durable commands and leases, trading-worker runtime ownership, state/events, and order intents. | [Strategy Runtime](05-strategy-runtime.md) |
 | Trading adapters | Owned credential references, venue selection and normalization, order submission, fills, synchronization, and reconciliation. | [Trading Adapters](06-trading-adapters.md) |
 | Users, authentication, and tenancy | User records, Human sessions, role/permission checks, authenticated user ownership, and current isolation limits. | [Users, Authentication, and Tenancy](07-users-auth-and-tenancy.md) |

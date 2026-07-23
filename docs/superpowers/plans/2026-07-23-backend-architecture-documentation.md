@@ -207,7 +207,7 @@ git -c safe.directory=C:/Users/ts/Documents/Codex/QuantDinger commit -m "docs: e
 - Create: `docs/backend/02-agent-gateway-and-mcp.md`
 
 **Interfaces:**
-- Consumes: `backend_api_python/app/routes/agent_v1/`, `backend_api_python/app/utils/agent_auth.py`, `backend_api_python/app/services/agent_token_service.py`, `backend_api_python/app/services/agent_jobs.py`, `backend_api_python/app/services/ai_tool_registry.py`, `mcp_server/src/quantdinger_mcp/server.py`, `mcp_server/src/quantdinger_mcp/security.py`, `docs/agent/AI_INTEGRATION_DESIGN.md`, `docs/agent/AGENT_QUICKSTART.md`, `docs/agent/MCP_SETUP.md`
+- Consumes: `backend_api_python/app/routes/agent_v1/`, `backend_api_python/app/utils/agent_auth.py`, `backend_api_python/app/services/agent_token_service.py`, `backend_api_python/app/utils/agent_jobs.py`, `backend_api_python/app/services/ai_tool_registry.py`, `mcp_server/src/quantdinger_mcp/server.py`, `mcp_server/src/quantdinger_mcp/security.py`, `docs/agent/AI_INTEGRATION_DESIGN.md`, `docs/agent/AGENT_QUICKSTART.md`, `docs/agent/MCP_SETUP.md`
 - Produces: The authoritative distinction between Human API, Agent Gateway, MCP adapter, scopes, risk classes, jobs, and trading safety.
 
 - [ ] **Step 1: Inventory Agent Gateway surfaces**
@@ -215,7 +215,7 @@ git -c safe.directory=C:/Users/ts/Documents/Codex/QuantDinger commit -m "docs: e
 Run:
 
 ```powershell
-rg -n "agent_v1|require_agent|scope|paper_only|Idempotency-Key|live|audit|job" backend_api_python/app/routes/agent_v1 backend_api_python/app/utils/agent_auth.py backend_api_python/app/services/agent_token_service.py backend_api_python/app/services/agent_jobs.py
+rg -n "agent_v1|require_agent|scope|paper_only|Idempotency-Key|live|audit|job" backend_api_python/app/routes/agent_v1 backend_api_python/app/utils/agent_auth.py backend_api_python/app/services/agent_token_service.py backend_api_python/app/utils/agent_jobs.py
 ```
 
 Expected: token enforcement, capability scopes, job endpoints, quick-trade gates, and audit calls.
@@ -1006,4 +1006,3 @@ Report:
 - evidence-level policy;
 - unresolved owner-confirmation items;
 - confirmation that no business code or unrelated user changes were modified.
-
