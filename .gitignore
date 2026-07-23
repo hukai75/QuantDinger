@@ -95,3 +95,6 @@ backend_api_python/data/memory/
 # Docker
 # ========================
 docker-compose.override.yml
+
+# Local isolated development worktrees
+.worktrees/
