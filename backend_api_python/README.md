@@ -57,6 +57,9 @@ tests/                  Unit, integration, contract, and release-gate tests
 Read [Backend architecture](../docs/architecture/ARCHITECTURE.md) and
 [Module boundaries](../docs/architecture/MODULE_BOUNDARIES.md) before larger changes.
 
+For an evidence-backed explanation of core domains, execution flows, and design rationale,
+see the [Backend Architecture Guide](../docs/backend/README.md).
+
 ## Configuration
 
 Create the runtime environment file:
