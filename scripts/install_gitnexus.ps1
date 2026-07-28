@@ -1,7 +1,6 @@
-param(
-    [string]$Version = "1.6.9"
-)
-
+if ($args.Count -gt 0) {
+    throw "GitNexus installer only installs gitnexus@1.6.9 and accepts no arguments."
+}
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $nodeRoot = $null
@@ -29,7 +28,7 @@ if (-not $nodeRoot) {
 $env:Path = "$nodeRoot;$env:Path"
 New-Item -ItemType Directory -Force -Path $prefix | Out-Null
 $env:GITNEXUS_SKIP_OPTIONAL_GRAMMARS = "1"
-& $npm install --prefix $prefix --no-package-lock --save-exact "gitnexus@$Version"
+& $npm install --prefix $prefix --no-package-lock --save-exact "gitnexus@1.6.9"
 if ($LASTEXITCODE -ne 0) {
     throw "GitNexus installation failed."
 }
@@ -38,5 +37,3 @@ $cli = Join-Path $prefix "node_modules\gitnexus\dist\cli\index.js"
 if ($LASTEXITCODE -ne 0) {
     throw "GitNexus CLI verification failed."
 }
-
-# Default package: gitnexus@1.6.9
