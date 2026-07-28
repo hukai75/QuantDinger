@@ -6,7 +6,7 @@
 
 **Architecture:** Graphiti MCP and FalkorDB run as isolated Docker services. QuantDinger performs bounded memory retrieval before LLM calls, then commits complete new chat turns to a PostgreSQL outbox that a Celery task delivers asynchronously to Graphiti. Graphiti failures never fail the user-facing chat path.
 
-**Tech Stack:** Docker Compose, Graphiti MCP `mcp-v1.0.2` source commit `19e44a9`, FalkorDB, Python 3.12, Flask, PostgreSQL, Celery, MCP Python SDK, pytest.
+**Tech Stack:** Docker Compose, Graphiti MCP `mcp-v1.0.2` source commit `19e44a97a929ebf121294f97f26966f0379d8e30`, FalkorDB, Python 3.12, Flask, PostgreSQL, Celery, MCP Python SDK, pytest.
 
 ## Global Constraints
 
@@ -126,7 +126,7 @@ Add:
 
   graphiti-mcp:
     build:
-      context: https://github.com/getzep/graphiti.git#19e44a9:mcp_server
+      context: https://github.com/getzep/graphiti.git#19e44a97a929ebf121294f97f26966f0379d8e30:mcp_server
     image: quantdinger-graphiti-mcp:mcp-v1.0.2
     container_name: quantdinger-graphiti-mcp
     restart: unless-stopped

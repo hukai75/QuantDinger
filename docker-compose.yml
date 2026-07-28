@@ -175,7 +175,7 @@ services:
 
   graphiti-mcp:
     build:
-      context: https://github.com/getzep/graphiti.git#19e44a9:mcp_server
+      context: https://github.com/getzep/graphiti.git#19e44a97a929ebf121294f97f26966f0379d8e30:mcp_server
     image: quantdinger-graphiti-mcp:mcp-v1.0.2
     container_name: quantdinger-graphiti-mcp
     restart: unless-stopped

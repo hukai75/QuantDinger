@@ -7,7 +7,7 @@ The development stack runs Graphiti as a private Compose service at
 
 ## Image pins and storage
 
-The Graphiti MCP build is pinned to Graphiti commit `19e44a9`. FalkorDB is set
+The Graphiti MCP build is pinned to Graphiti commit `19e44a97a929ebf121294f97f26966f0379d8e30`. FalkorDB is set
 in the local, ignored `.env` as:
 
 ```dotenv
