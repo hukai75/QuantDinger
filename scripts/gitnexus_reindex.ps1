@@ -81,6 +81,19 @@ try {
     finally {
         $ErrorActionPreference = $previousErrorActionPreference
     }
+    if ($exitCode -ne 0 -and -not $Force) {
+        Write-Warning "GitNexus incremental reindex failed; retrying with --force."
+        $arguments += "--force"
+        $previousErrorActionPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = "Continue"
+            & $node $cli @arguments 2>&1 | Tee-Object -FilePath $logPath -Append -ErrorAction Stop
+            $exitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previousErrorActionPreference
+        }
+    }
     if ($exitCode -ne 0) {
         throw "GitNexus reindex failed. See $logPath"
     }

@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,3 +51,8 @@ def test_reindex_wrapper_makes_git_available_to_gitnexus():
     script = (ROOT / "scripts" / "gitnexus_reindex.ps1").read_text(encoding="utf-8")
     assert "Get-Command git.exe" in script
     assert '$env:Path' in script
+
+
+def test_reindex_wrapper_retries_incremental_fts_failures_with_safe_rebuild():
+    script = (ROOT / "scripts" / "gitnexus_reindex.ps1").read_text(encoding="utf-8")
+    assert "retrying with --force" in script
