@@ -18,9 +18,15 @@ def test_graphiti_services_are_private_and_persistent():
     assert "6379" not in " ".join(falkor.get("ports", []))
     assert "graphiti_data:/data" in falkor["volumes"]
     assert graphiti["environment"]["GRAPHITI_TELEMETRY_ENABLED"] == "false"
-    assert graphiti["build"]["context"] == (
-        "https://github.com/getzep/graphiti.git#19e44a97a929ebf121294f97f26966f0379d8e30:mcp_server"
-    )
+    assert graphiti["build"] == {
+        "context": "https://github.com/getzep/graphiti.git#19e44a97a929ebf121294f97f26966f0379d8e30:mcp_server",
+        "dockerfile": "docker/Dockerfile.standalone",
+        "args": {
+            "GRAPHITI_CORE_VERSION": "0.28.2",
+            "MCP_SERVER_VERSION": "1.0.2",
+            "VCS_REF": "19e44a97a929ebf121294f97f26966f0379d8e30",
+        },
+    }
     assert graphiti["env_file"] == [{"path": "./graphiti.env", "required": True, "format": "raw"}]
     assert "quantdinger-network" in graphiti["networks"]
     assert "quantdinger-network" in falkor["networks"]
