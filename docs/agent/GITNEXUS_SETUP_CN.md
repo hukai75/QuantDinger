@@ -11,11 +11,11 @@ powershell -ExecutionPolicy Bypass -File scripts/install_gitnexus.ps1
 powershell -ExecutionPolicy Bypass -File scripts/enable_gitnexus.ps1
 ```
 
-安装脚本只会把固定版本安装到被忽略的 `.local_tools/gitnexus/`。启用脚本为当前工作树配置 `.githooks`，并在缺少索引时执行首次索引；不要全局安装 GitNexus，也不要把本地依赖提交到仓库。
+安装脚本只会把固定版本安装到被忽略的 `.local_tools/gitnexus/`。启用脚本只会在默认 Git hooks 目录中没有用户 hook（忽略 `*.sample`）时为当前工作树配置 `.githooks`；如存在用户 hook，脚本会拒绝且不修改配置。不要全局安装 GitNexus，也不要把本地依赖提交到仓库。
 
 ## 索引与更新
 
-索引持久化在被忽略的 `.gitnexus/` 目录，日志在 `.gitnexus/logs/reindex.log`。提交后的钩子会请求增量更新；需要手动更新或恢复时执行：
+索引持久化在被忽略的 `.gitnexus/` 目录，日志在 `.gitnexus/logs/reindex.log`。提交后的钩子会有界等待正在进行的更新，超时只警告而不会影响 Git 提交。仅识别到固定 GitNexus 版本的已知 FTS 增量故障时，才会在 `.gitnexus/backups/` 保留完整快照后尝试一次恢复；普通失败不会自动强制重建。需要手动更新或恢复时执行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/gitnexus_reindex.ps1
@@ -43,7 +43,7 @@ GitNexus 使用 stdio MCP：不要配置 HTTP 服务、端口或远程 URL。修
 - `cypher`：执行只读图查询；
 - `check`：运行只读结构检查。
 
-示例问题：`strategy_v2 的信号如何进入 runtime？`、`修改 backtest 的订单处理会影响哪些模块？`。先用 `list_repos`、资源上下文或 `context` 缩小范围；若关键字查询触发 FTS 的 UTF-8 错误，改用 `list_repos`、资源读取、`context` 或受限的 `cypher`，并把该限制留给 Task 5 处理。
+示例问题：`strategy_v2 的信号如何进入 runtime？`、`修改 backtest 的订单处理会影响哪些模块？`。先用 `list_repos`、资源上下文或 `context` 缩小范围；当前离线环境的已知限制是 `FTS indexes missing — keyword search degraded`。关键字查询受限时改用 `list_repos`、资源读取、`context` 或受限的 `cypher`；结构和影响分析查询仍可用。
 
 ## 协议验证
 

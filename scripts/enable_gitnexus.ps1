@@ -7,7 +7,7 @@ Add-GitDirectoryToPath -GitExecutable $git
 
 $sharedHooksPath = (& $git -C $repoRoot config --local --get core.hooksPath 2>$null | Out-String).Trim()
 $sharedHooksExitCode = $LASTEXITCODE
-if ($sharedHooksExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($sharedHooksPath) -and $sharedHooksPath -ne ".githooks") {
+if ($sharedHooksExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($sharedHooksPath)) {
     throw "Refusing to replace the shared repository core.hooksPath '$sharedHooksPath'."
 }
 if ($sharedHooksExitCode -ne 0 -and $sharedHooksExitCode -ne 1) {
@@ -20,6 +20,17 @@ if ($LASTEXITCODE -ne 0) {
 }
 if (-not [System.IO.Path]::IsPathRooted($commonGitDirectory)) {
     $commonGitDirectory = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $commonGitDirectory))
+}
+$defaultHooksDirectory = Join-Path $commonGitDirectory "hooks"
+$defaultUserHooks = if (Test-Path $defaultHooksDirectory) {
+    @(Get-ChildItem -LiteralPath $defaultHooksDirectory -Force -File | Where-Object { $_.Name -notlike "*.sample" })
+}
+else {
+    @()
+}
+if ($defaultUserHooks.Count -gt 0) {
+    $hookNames = ($defaultUserHooks.Name | Sort-Object) -join ", "
+    throw "Refusing to replace default Git hooks ($hookNames). Move or explicitly chain them before enabling GitNexus."
 }
 $mainWorktreeConfig = Join-Path $commonGitDirectory "config.worktree"
 

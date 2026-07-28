@@ -1,5 +1,10 @@
 $ErrorActionPreference = "Stop"
 
+function Assert-True {
+    param([bool]$Condition, [string]$Message)
+    if (-not $Condition) { throw $Message }
+}
+
 $enableSource = Join-Path $PSScriptRoot "enable_gitnexus.ps1"
 $resolverSource = Join-Path $PSScriptRoot "git_resolver.ps1"
 $hookSource = Join-Path (Split-Path $PSScriptRoot -Parent) ".githooks\post-commit"
@@ -44,12 +49,49 @@ try {
     )
     Set-Content -LiteralPath (Join-Path $scriptsRoot "gitnexus_reindex.ps1") -Value $stub
 
+    $commonGitDirectory = (& $git -C $featureRoot rev-parse --git-common-dir | Out-String).Trim()
+    if (-not [System.IO.Path]::IsPathRooted($commonGitDirectory)) { $commonGitDirectory = [System.IO.Path]::GetFullPath((Join-Path $featureRoot $commonGitDirectory)) }
+    $defaultHooksRoot = Join-Path $commonGitDirectory "hooks"
+    $defaultHook = Join-Path $defaultHooksRoot "post-commit"
+    $env:GITNEXUS_DEFAULT_HOOK_LOG = Join-Path $caseRoot "default-hook.log"
+    New-Item -ItemType Directory -Force -Path $defaultHooksRoot | Out-Null
+    Set-Content -LiteralPath $defaultHook -Value @('#!/bin/sh', 'echo default >> "$GITNEXUS_DEFAULT_HOOK_LOG"') -Encoding ascii
+
+    Set-Content -LiteralPath (Join-Path $featureRoot "before-enable.txt") -Value "before" -NoNewline
+    Invoke-Git @("-C", $featureRoot, "add", "before-enable.txt")
+    Invoke-Git @("-C", $featureRoot, "commit", "-m", "default hook before enable")
+    Assert-True (Test-Path $env:GITNEXUS_DEFAULT_HOOK_LOG) "default post-commit hook did not run before activation"
+
     $originalPath = $env:Path
     $env:Path = ($env:Path -split ';' | Where-Object { $_ -notmatch 'Git\\cmd|Git\\bin' }) -join ';'
-    $activationOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scriptsRoot "enable_gitnexus.ps1") 2>&1 | Out-String)
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $activationOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scriptsRoot "enable_gitnexus.ps1") 2>&1 | Out-String)
+        $activationExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
     $env:Path = $originalPath
+    if ($activationExitCode -eq 0) {
+        throw "Activation silently disabled the default user post-commit hook: $activationOutput"
+    }
+    $configuredHooksPath = (& $git -C $featureRoot config --get core.hooksPath 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($configuredHooksPath)) {
+        throw "Failed activation changed core.hooksPath to '$configuredHooksPath'."
+    }
+
+    Set-Content -LiteralPath (Join-Path $featureRoot "after-refusal.txt") -Value "after" -NoNewline
+    Invoke-Git @("-C", $featureRoot, "add", "after-refusal.txt")
+    Invoke-Git @("-C", $featureRoot, "commit", "-m", "default hook after refusal")
+    $defaultHookRuns = @(Get-Content -LiteralPath $env:GITNEXUS_DEFAULT_HOOK_LOG)
+    if ($defaultHookRuns.Count -ne 2) { throw "default post-commit hook did not run for both real commits." }
+
+    Remove-Item -LiteralPath $defaultHook -Force
+    $activationOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scriptsRoot "enable_gitnexus.ps1") 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
-        throw "Activation failed: $activationOutput"
+        throw "Activation failed after the default hook was removed: $activationOutput"
     }
 
     $featureHooksPath = (& $git -C $featureRoot config --get core.hooksPath).Trim()
@@ -174,6 +216,21 @@ try {
     if ($LASTEXITCODE -ne 0 -or $sharedHooksPath -ne "../user-hooks") {
         throw "Activation did not preserve the different shared hooks path: $refusalOutput"
     }
+
+    Invoke-Git @("-C", $featureRoot, "config", "--local", "core.hooksPath", ".githooks")
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $sharedGitNexusPathOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scriptsRoot "enable_gitnexus.ps1") 2>&1 | Out-String)
+        $sharedGitNexusPathExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    if ($sharedGitNexusPathExitCode -eq 0) { throw "Activation assumed a shared .githooks path belonged to GitNexus." }
+    $sharedGitNexusPath = (& $git -C $featureRoot config --local --get core.hooksPath | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $sharedGitNexusPath -ne ".githooks") { throw "Activation did not preserve the shared .githooks path: $sharedGitNexusPathOutput" }
+
 
     Write-Output "GitNexus enablement worktree and hook behavior tests passed."
 }

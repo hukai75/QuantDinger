@@ -57,6 +57,7 @@ def test_git_resolver_is_shared_by_enable_reindex_and_verify_scripts():
         assert "git_resolver.ps1" in script
 
 
-def test_reindex_wrapper_retries_incremental_fts_failures_with_safe_rebuild():
+def test_reindex_wrapper_recognizes_only_safe_fts_recovery_signatures():
     script = (ROOT / "scripts" / "gitnexus_reindex.ps1").read_text(encoding="utf-8")
-    assert "retrying with --force" in script
+    assert "Test-KnownGitNexusFtsIncrementalFailure" in script
+    assert "backups" in script
