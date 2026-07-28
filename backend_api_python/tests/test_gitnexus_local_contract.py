@@ -39,3 +39,15 @@ def test_mcp_example_is_pinned_and_uses_stdio():
     assert "dist/cli/index.js" in example
     assert '"mcp"' in example
     assert "latest" not in example
+
+
+def test_verifier_checks_version_index_hook_and_strategy_queries():
+    script = (ROOT / "scripts" / "verify_gitnexus.ps1").read_text(encoding="utf-8")
+    for required in ("1.6.9", "core.hooksPath", "strategy_v2", "backtest", ".gitnexus"):
+        assert required in script
+
+
+def test_reindex_wrapper_makes_git_available_to_gitnexus():
+    script = (ROOT / "scripts" / "gitnexus_reindex.ps1").read_text(encoding="utf-8")
+    assert "Get-Command git.exe" in script
+    assert '$env:Path' in script

@@ -1,9 +1,25 @@
-param(
+﻿param(
     [switch]$Force
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$gitCommand = Get-Command git.exe -ErrorAction SilentlyContinue
+if (-not $gitCommand) {
+    $gitCommand = Get-Command git -ErrorAction SilentlyContinue
+}
+if ($gitCommand) {
+    $gitDirectory = Split-Path $gitCommand.Source -Parent
+}
+else {
+    $gitDirectory = "C:\Program Files\Git\cmd"
+    if (-not (Test-Path (Join-Path $gitDirectory "git.exe"))) {
+        throw "Git executable was not found on PATH or in the standard Git for Windows location."
+    }
+}
+if ((($env:Path -split [System.IO.Path]::PathSeparator) -notcontains $gitDirectory)) {
+    $env:Path = "$gitDirectory$([System.IO.Path]::PathSeparator)$env:Path"
+}
 $nodeRoot = $null
 $candidateRoot = Split-Path $repoRoot -Parent
 while ($candidateRoot) {
