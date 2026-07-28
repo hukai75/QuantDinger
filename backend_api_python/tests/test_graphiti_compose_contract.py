@@ -67,3 +67,18 @@ def test_graphiti_env_rejects_null_bytes():
 
     with pytest.raises(ValueError, match="unsafe control character"):
         _validate_raw_value("OPENAI_API_KEY", "null\x00byte")
+
+@pytest.mark.parametrize("version", ["2.30.0", "2.30.1", "5.3.1"])
+def test_graphiti_requires_compose_raw_env_file_version(version, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT))
+    from scripts.verify_graphiti_mcp import require_compose_raw_env_file_support
+
+    require_compose_raw_env_file_support(version)
+
+
+def test_graphiti_rejects_compose_version_without_raw_env_file_support(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT))
+    from scripts.verify_graphiti_mcp import require_compose_raw_env_file_support
+
+    with pytest.raises(RuntimeError, match=r"Docker Compose >= 2\.30\.0"):
+        require_compose_raw_env_file_support("2.29.9")

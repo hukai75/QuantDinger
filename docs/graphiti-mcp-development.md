@@ -20,6 +20,8 @@ volume.
 
 ## Configure and start
 
+Graphiti requires Docker Compose >= 2.30.0 because its required env file uses `format: raw`. The health verification script checks this prerequisite before contacting Graphiti.
+
 Set the usual OpenAI-compatible values (`OPENAI_API_KEY`, `OPENAI_BASE_URL`,
 and `OPENAI_MODEL`) in the backend configuration, then generate the ignored
 runtime file:
