@@ -1,4 +1,6 @@
-﻿Set-StrictMode -Version Latest
+param([string]$FtsProbeWarning)
+
+Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -17,8 +19,11 @@ $cli = Join-Path $repoRoot ".local_tools\gitnexus\node_modules\gitnexus\dist\cli
 $indexPath = Join-Path $repoRoot ".gitnexus"
 $metadataPath = Join-Path $indexPath "gitnexus.json"
 $reportDirectory = Join-Path $repoRoot "reports"
+# This is a local, ignored runtime artifact. Generate it after the final code commit.
 $reportPath = Join-Path $reportDirectory "gitnexus-strategy-acceptance.json"
-$git = "C:\Program Files\Git\cmd\git.exe"
+. (Join-Path $PSScriptRoot "git_resolver.ps1")
+$git = Resolve-GitExecutable
+Add-GitDirectoryToPath -GitExecutable $git
 
 if (-not (Test-Path $cli)) { throw "Project-local GitNexus CLI not found." }
 if (-not (Test-Path $indexPath)) { throw "GitNexus index directory .gitnexus is absent." }
@@ -99,13 +104,26 @@ foreach ($check in @(@{ Name = "strategy_v2"; Result = $strategyQuery }, @{ Name
 if ($impact.impactedCount -lt 1) { throw "Impact query for strategy_v2/runtime.py returned no related symbols or processes." }
 
 $fts = @{ available = $false; limitation = $null }
-try {
-    $ftsQuery = Invoke-GitNexusJson @("query", "strategy_v2")
-    $warning = [string]$ftsQuery.warning
-    if ($warning -match 'FTS indexes missing|Full-text|disabled') { $fts.limitation = $warning } else { $fts.available = $true }
+if ($PSBoundParameters.ContainsKey("FtsProbeWarning")) {
+    $ftsQuery = [pscustomobject]@{ warning = $FtsProbeWarning }
 }
-catch { $fts.limitation = "FTS query unavailable in this offline environment." }
-
+else {
+    $ftsQuery = Invoke-GitNexusJson @("query", "strategy_v2")
+}
+$warning = [string]$ftsQuery.warning
+$knownFtsDegradationWarning = "FTS indexes missing $([char]0x2014) keyword search degraded. Run: gitnexus analyze --repair-fts (or gitnexus analyze --force) to rebuild indexes."
+if ($ftsQuery.PSObject.Properties.Name -contains "error" -and -not [string]::IsNullOrWhiteSpace([string]$ftsQuery.error)) {
+    throw "GitNexus FTS query returned an error: $($ftsQuery.error)"
+}
+if ($warning -eq $knownFtsDegradationWarning) {
+    $fts.limitation = $warning
+}
+elseif (-not [string]::IsNullOrWhiteSpace($warning)) {
+    throw "Unexpected GitNexus FTS warning: $warning"
+}
+else {
+    $fts.available = $true
+}
 $report = [ordered]@{
     schema_version = 1
     generated_at_utc = (Get-Date).ToUniversalTime().ToString("o")
@@ -125,4 +143,4 @@ $report = [ordered]@{
 }
 New-Item -ItemType Directory -Force -Path $reportDirectory | Out-Null
 $report | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 -NoNewline $reportPath
-Write-Output "GitNexus acceptance passed. Report: reports/gitnexus-strategy-acceptance.json"
+Write-Output "GitNexus acceptance passed. Local runtime report: reports/gitnexus-strategy-acceptance.json"

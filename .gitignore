@@ -101,3 +101,4 @@ docker-compose.override.yml
 
 # GitNexus local code-intelligence runtime
 /.gitnexus/
+/reports/gitnexus-strategy-acceptance.json

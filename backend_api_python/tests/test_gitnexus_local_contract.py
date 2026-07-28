@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_gitnexus_runtime_data_is_ignored():
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
     assert "/.gitnexus/" in ignored
+    assert "/reports/gitnexus-strategy-acceptance.json" in ignored
 
 
 def test_reindex_wrapper_preserves_agent_rules_and_uses_lock():
@@ -47,10 +48,13 @@ def test_verifier_checks_version_index_hook_and_strategy_queries():
         assert required in script
 
 
-def test_reindex_wrapper_makes_git_available_to_gitnexus():
-    script = (ROOT / "scripts" / "gitnexus_reindex.ps1").read_text(encoding="utf-8")
-    assert "Get-Command git.exe" in script
-    assert '$env:Path' in script
+def test_git_resolver_is_shared_by_enable_reindex_and_verify_scripts():
+    resolver = (ROOT / "scripts" / "git_resolver.ps1").read_text(encoding="utf-8")
+    assert "Get-Command git.exe" in resolver
+    assert '$env:Path' in resolver
+    for name in ("enable_gitnexus.ps1", "gitnexus_reindex.ps1", "verify_gitnexus.ps1"):
+        script = (ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert "git_resolver.ps1" in script
 
 
 def test_reindex_wrapper_retries_incremental_fts_failures_with_safe_rebuild():

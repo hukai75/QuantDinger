@@ -1,14 +1,9 @@
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$gitCommand = Get-Command git.exe -ErrorAction SilentlyContinue
-if (-not $gitCommand) {
-    $gitCommand = Get-Command git -ErrorAction SilentlyContinue
-}
-if (-not $gitCommand) {
-    throw "Git executable was not found on PATH."
-}
-$git = $gitCommand.Source
+. (Join-Path $PSScriptRoot "git_resolver.ps1")
+$git = Resolve-GitExecutable
+Add-GitDirectoryToPath -GitExecutable $git
 
 $sharedHooksPath = (& $git -C $repoRoot config --local --get core.hooksPath 2>$null | Out-String).Trim()
 $sharedHooksExitCode = $LASTEXITCODE

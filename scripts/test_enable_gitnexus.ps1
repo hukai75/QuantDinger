@@ -1,8 +1,10 @@
 $ErrorActionPreference = "Stop"
 
 $enableSource = Join-Path $PSScriptRoot "enable_gitnexus.ps1"
+$resolverSource = Join-Path $PSScriptRoot "git_resolver.ps1"
 $hookSource = Join-Path (Split-Path $PSScriptRoot -Parent) ".githooks\post-commit"
-$git = (Get-Command git.exe -ErrorAction Stop).Source
+$git = "C:\Program Files\Git\cmd\git.exe"
+if (-not (Test-Path $git)) { throw "Git fallback fixture requires standard Git for Windows." }
 $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source
 $caseRoot = Join-Path ([System.IO.Path]::GetTempPath()) "gitnexus-enable-test-$([guid]::NewGuid())"
 $mainRoot = Join-Path $caseRoot "main"
@@ -32,6 +34,7 @@ try {
     $cli = Join-Path $featureRoot ".local_tools\gitnexus\node_modules\gitnexus\dist\cli\index.js"
     New-Item -ItemType Directory -Force -Path $scriptsRoot, $hooksRoot, (Split-Path $cli -Parent), (Join-Path $featureRoot ".gitnexus") | Out-Null
     Copy-Item $enableSource (Join-Path $scriptsRoot "enable_gitnexus.ps1")
+    Copy-Item $resolverSource (Join-Path $scriptsRoot "git_resolver.ps1")
     Copy-Item $hookSource (Join-Path $hooksRoot "post-commit")
     New-Item -ItemType File -Force -Path $cli | Out-Null
     $stub = @(
@@ -41,7 +44,10 @@ try {
     )
     Set-Content -LiteralPath (Join-Path $scriptsRoot "gitnexus_reindex.ps1") -Value $stub
 
+    $originalPath = $env:Path
+    $env:Path = ($env:Path -split ';' | Where-Object { $_ -notmatch 'Git\\cmd|Git\\bin' }) -join ';'
     $activationOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scriptsRoot "enable_gitnexus.ps1") 2>&1 | Out-String)
+    $env:Path = $originalPath
     if ($LASTEXITCODE -ne 0) {
         throw "Activation failed: $activationOutput"
     }

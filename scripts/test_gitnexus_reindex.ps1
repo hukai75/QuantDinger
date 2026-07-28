@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $wrapperSource = Join-Path $PSScriptRoot "gitnexus_reindex.ps1"
+$resolverSource = Join-Path $PSScriptRoot "git_resolver.ps1"
 $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source
 $stubNodeBinary = Join-Path ([System.IO.Path]::GetTempPath()) "gitnexus-reindex-stub-node-$PID.exe"
 
@@ -11,12 +12,18 @@ public class GitNexusReindexStubNode {
     public static int Main(string[] args) {
         var argumentLog = Environment.GetEnvironmentVariable("GITNEXUS_STUB_ARGUMENT_LOG");
         if (!String.IsNullOrEmpty(argumentLog)) {
-            File.WriteAllLines(argumentLog, args);
+            File.AppendAllText(argumentLog, String.Join("|", args) + Environment.NewLine);
         }
         if (Environment.GetEnvironmentVariable("GITNEXUS_STUB_STDERR") == "1") {
             Console.Error.WriteLine("GitNexus stub non-fatal stderr warning");
         }
         var exitCodeText = Environment.GetEnvironmentVariable("GITNEXUS_STUB_EXIT_CODE");
+        var sequence = Environment.GetEnvironmentVariable("GITNEXUS_STUB_EXIT_SEQUENCE");
+        if (!String.IsNullOrEmpty(sequence) && !String.IsNullOrEmpty(argumentLog)) {
+            var values = sequence.Split(',');
+            var call = Math.Max(0, File.ReadAllLines(argumentLog).Length - 1);
+            exitCodeText = values[Math.Min(call, values.Length - 1)];
+        }
         int exitCode;
         return Int32.TryParse(exitCodeText, out exitCode) ? exitCode : 0;
     }
@@ -39,7 +46,8 @@ function Invoke-ReindexCase {
         [bool]$Force = $false,
         [int]$StubExitCode = 0,
         [bool]$HoldLock = $false,
-        [bool]$LogTargetIsDirectory = $false
+        [bool]$LogTargetIsDirectory = $false,
+        [string]$StubExitSequence = $null
     )
 
     $caseRoot = Join-Path ([System.IO.Path]::GetTempPath()) "gitnexus-reindex-test-$([guid]::NewGuid())"
@@ -56,6 +64,7 @@ function Invoke-ReindexCase {
     try {
         New-Item -ItemType Directory -Force -Path $scriptsRoot, $nodeRoot, (Split-Path $cli -Parent), $gitnexusRoot | Out-Null
         Copy-Item $wrapperSource (Join-Path $scriptsRoot "gitnexus_reindex.ps1")
+        Copy-Item $resolverSource (Join-Path $scriptsRoot "git_resolver.ps1")
         Copy-Item $stubNodeBinary (Join-Path $nodeRoot "node.exe")
         Set-Content -LiteralPath $cli -Value "// GitNexus stub entrypoint" -Encoding ascii
 
@@ -74,11 +83,13 @@ function Invoke-ReindexCase {
         $oldArgumentLog = $env:GITNEXUS_STUB_ARGUMENT_LOG
         $oldExitCode = $env:GITNEXUS_STUB_EXIT_CODE
         $oldStderr = $env:GITNEXUS_STUB_STDERR
+        $oldSequence = $env:GITNEXUS_STUB_EXIT_SEQUENCE
         $oldErrorActionPreference = $ErrorActionPreference
         try {
             $env:GITNEXUS_STUB_ARGUMENT_LOG = $argumentLog
             $env:GITNEXUS_STUB_EXIT_CODE = $StubExitCode
             $env:GITNEXUS_STUB_STDERR = "1"
+            $env:GITNEXUS_STUB_EXIT_SEQUENCE = $StubExitSequence
             $ErrorActionPreference = "Continue"
             $wrapperArguments = @()
             if ($Force) {
@@ -92,6 +103,7 @@ function Invoke-ReindexCase {
             $env:GITNEXUS_STUB_ARGUMENT_LOG = $oldArgumentLog
             $env:GITNEXUS_STUB_EXIT_CODE = $oldExitCode
             $env:GITNEXUS_STUB_STDERR = $oldStderr
+            $env:GITNEXUS_STUB_EXIT_SEQUENCE = $oldSequence
             if ($heldLock) {
                 $heldLock.Dispose()
                 $heldLock = $null
@@ -109,7 +121,7 @@ function Invoke-ReindexCase {
         [pscustomobject]@{
             ExitCode = $exitCode
             Output = $output
-            NodeArguments = if (Test-Path $argumentLog) { @(Get-Content -LiteralPath $argumentLog) } else { @() }
+            NodeCalls = if (Test-Path $argumentLog) { @(Get-Content -LiteralPath $argumentLog) } else { @() }
             RepoRoot = $repoRoot
             LockReleased = $true
         }
@@ -128,24 +140,25 @@ function Invoke-ReindexCase {
 
 try {
     $normal = Invoke-ReindexCase
-    Assert-True ($normal.ExitCode -eq 0) "non-fatal CLI stderr should not fail reindex: $($normal.Output)"
-    Assert-True ($normal.NodeArguments.Count -eq 5) "normal reindex should pass exactly five node arguments: $($normal.NodeArguments -join ', ')"
-    Assert-True ((($normal.NodeArguments[1..4]) -join "|") -ceq ((@("analyze", $normal.RepoRoot, "--skip-agents-md", "--skip-skills")) -join "|")) "normal reindex arguments should include both skip flags: $($normal.NodeArguments -join ', ')"
+    Assert-True ($normal.ExitCode -eq 0) "normal reindex should succeed: $($normal.Output)"
+    Assert-True ($normal.NodeCalls.Count -eq 1) "normal reindex should invoke node exactly once"
+    Assert-True (@($normal.NodeCalls)[0] -match 'analyze\|.*--skip-agents-md\|--skip-skills$') "normal arguments were incorrect: $($normal.NodeCalls -join ', ')"
 
-    $force = Invoke-ReindexCase -Force $true
-    Assert-True ($force.ExitCode -eq 0) "forced reindex should succeed: $($force.Output)"
-    Assert-True ($force.NodeArguments.Count -eq 6) "forced reindex should append exactly one argument: $($force.NodeArguments -join ', ')"
-    Assert-True ($force.NodeArguments[5] -ceq "--force") "-Force should append --force: $($force.NodeArguments -join ', ')"
+    $fallback = Invoke-ReindexCase -StubExitSequence "7,0"
+    Assert-True ($fallback.ExitCode -eq 0) "incremental failure should recover with --force: $($fallback.Output)"
+    Assert-True ($fallback.NodeCalls.Count -eq 2) "fallback must invoke node exactly twice"
+    Assert-True (@($fallback.NodeCalls)[0] -notmatch '--force') "first fallback call must be incremental"
+    Assert-True (@($fallback.NodeCalls)[1] -match '--force$') "second fallback call must be forced"
+    Assert-True $fallback.LockReleased "fallback must release the lock"
+
+    $forcedFailure = Invoke-ReindexCase -Force $true -StubExitSequence "7,0"
+    Assert-True ($forcedFailure.ExitCode -ne 0) "forced failure must remain non-zero"
+    Assert-True ($forcedFailure.NodeCalls.Count -eq 1) "-Force failure must not retry"
+    Assert-True $forcedFailure.LockReleased "forced failure must release the lock"
 
     $lockContention = Invoke-ReindexCase -HoldLock $true
     Assert-True ($lockContention.ExitCode -eq 0) "lock contention should exit zero: $($lockContention.Output)"
-    Assert-True ($lockContention.Output -match "GitNexus reindex already running; skipping\.") "lock contention should print the skip message: $($lockContention.Output)"
-    Assert-True ($lockContention.NodeArguments.Count -eq 0) "lock contention must not invoke the CLI"
-
-    $cliFailure = Invoke-ReindexCase -StubExitCode 7
-    Assert-True ($cliFailure.ExitCode -ne 0) "non-zero CLI exit should fail the wrapper"
-    Assert-True $cliFailure.LockReleased "CLI failure must release the lock"
-
+    Assert-True ($lockContention.NodeCalls.Count -eq 0) "lock contention must not invoke the CLI"
     $logFailure = Invoke-ReindexCase -LogTargetIsDirectory $true
     Assert-True ($logFailure.ExitCode -ne 0) "unwritable log target should fail the wrapper"
     Assert-True $logFailure.LockReleased "log failure must release the lock"

@@ -1,4 +1,4 @@
-# GitNexus Local Code Intelligence Implementation Plan
+﻿# GitNexus Local Code Intelligence Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -339,7 +339,7 @@ git commit -m "docs: add GitNexus MCP setup"
 
 **Files:**
 - Create: `scripts/verify_gitnexus.ps1`
-- Create: `reports/gitnexus-strategy-acceptance.json`
+- Generate locally (ignored): `reports/gitnexus-strategy-acceptance.json`
 - Modify: `backend_api_python/tests/test_gitnexus_local_contract.py`
 - Modify: `Codex/TODO.md` only if an unresolved operational limitation remains.
 
@@ -371,7 +371,7 @@ The verifier must fail non-zero unless:
 - queries find `strategy_v2`, strategy runtime, backtest execution, and live-trading adapter symbols;
 - an impact query for `strategy_v2/runtime.py` returns related symbols or processes.
 
-Write a sanitized JSON result to `reports/gitnexus-strategy-acceptance.json`; include no source contents, secrets, or absolute user-home paths.
+Write a sanitized JSON result to `reports/gitnexus-strategy-acceptance.json`; it is an ignored runtime artifact and must be regenerated after the final code commit. Include no source contents, secrets, or absolute user-home paths.
 
 - [ ] **Step 4: Verify post-commit freshness**
 
@@ -395,7 +395,7 @@ Expected: verifier exits `0`; all GitNexus contract tests pass.
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add scripts/verify_gitnexus.ps1 reports/gitnexus-strategy-acceptance.json backend_api_python/tests/test_gitnexus_local_contract.py Codex/TODO.md
+git add scripts/verify_gitnexus.ps1 backend_api_python/tests/test_gitnexus_local_contract.py Codex/TODO.md
 git commit -m "test: verify GitNexus strategy intelligence"
 ```
 
