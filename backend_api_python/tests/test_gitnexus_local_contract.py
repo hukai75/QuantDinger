@@ -31,3 +31,11 @@ def test_enable_script_sets_repo_local_hooks_path():
     script = (ROOT / "scripts" / "enable_gitnexus.ps1").read_text(encoding="utf-8")
     assert "core.hooksPath" in script
     assert ".githooks" in script
+
+
+def test_mcp_example_is_pinned_and_uses_stdio():
+    example = (ROOT / "docs" / "agent" / "gitnexus-mcp.example.toml").read_text(encoding="utf-8")
+    assert "[mcp_servers.gitnexus]" in example
+    assert "dist/cli/index.js" in example
+    assert '"mcp"' in example
+    assert "latest" not in example

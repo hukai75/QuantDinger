@@ -1,0 +1,6 @@
+[mcp_servers.gitnexus]
+command = "D:/path/to/workspace/.tools/node-v22.23.1-win-x64/node.exe"
+args = [
+  "D:/path/to/QuantDinger/.local_tools/gitnexus/node_modules/gitnexus/dist/cli/index.js",
+  "mcp",
+]
