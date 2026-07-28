@@ -94,6 +94,29 @@ try {
         throw "Post-commit hook did not invoke the stub for both success and failure paths."
     }
 
+    $idempotentOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scriptsRoot "enable_gitnexus.ps1") 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Activation was not idempotent for .githooks: $idempotentOutput"
+    }
+
+    Invoke-Git @("-C", $featureRoot, "config", "--worktree", "core.hooksPath", "../user-hooks")
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $worktreeRefusalOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scriptsRoot "enable_gitnexus.ps1") 2>&1 | Out-String)
+        if ($LASTEXITCODE -eq 0) {
+            throw "Activation overwrote an active worktree hooks path."
+        }
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    $worktreeHooksPath = (& $git -C $featureRoot config --worktree --get core.hooksPath | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $worktreeHooksPath -ne "../user-hooks") {
+        throw "Activation did not preserve the active worktree hooks path: $worktreeRefusalOutput"
+    }
+    Invoke-Git @("-C", $featureRoot, "config", "--worktree", "core.hooksPath", ".githooks")
+
     Invoke-Git @("-C", $featureRoot, "config", "--local", "core.hooksPath", "../user-hooks")
     $previousErrorActionPreference = $ErrorActionPreference
     try {

@@ -91,6 +91,15 @@ if (-not (Test-Path $gitnexusRoot)) {
     }
 }
 
+$worktreeHooksPath = (& $git -C $repoRoot config --worktree --get core.hooksPath 2>$null | Out-String).Trim()
+$worktreeHooksExitCode = $LASTEXITCODE
+if ($worktreeHooksExitCode -eq 0 -and $worktreeHooksPath -ne ".githooks") {
+    throw "Refusing to replace the active worktree core.hooksPath '$worktreeHooksPath'."
+}
+if ($worktreeHooksExitCode -ne 0 -and $worktreeHooksExitCode -ne 1) {
+    throw "Failed to read the active worktree hooks path."
+}
+
 & $git -C $repoRoot config --worktree core.hooksPath .githooks
 if ($LASTEXITCODE -ne 0) {
     throw "Failed to set worktree-local Git hooks path."
