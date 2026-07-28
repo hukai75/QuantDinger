@@ -1,0 +1,21 @@
+#!/bin/sh
+
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+
+# Git Bash may return /d/... while PowerShell requires a Windows path.
+if command -v cygpath >/dev/null 2>&1; then
+  repo_root="$(cygpath -w "$repo_root")"
+fi
+
+if ! command -v powershell.exe >/dev/null 2>&1; then
+  echo "warning: GitNexus post-commit reindex skipped; powershell.exe was not found." >&2
+  exit 0
+fi
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass \
+  -File "$repo_root/scripts/gitnexus_reindex.ps1"
+status=$?
+if [ "$status" -ne 0 ]; then
+  echo "warning: GitNexus post-commit reindex failed; run scripts/gitnexus_reindex.ps1 manually." >&2
+fi
+exit 0

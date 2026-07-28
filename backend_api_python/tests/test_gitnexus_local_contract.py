@@ -18,3 +18,16 @@ def test_reindex_wrapper_preserves_agent_rules_and_uses_lock():
     assert "analyze" in script
     assert "finally" in script
     assert '$ErrorActionPreference = "Continue"' in script
+
+
+def test_post_commit_hook_calls_reindex_without_rewriting_git_history():
+    hook = (ROOT / ".githooks" / "post-commit").read_text(encoding="utf-8")
+    assert "gitnexus_reindex.ps1" in hook
+    assert "reset" not in hook
+    assert "checkout" not in hook
+
+
+def test_enable_script_sets_repo_local_hooks_path():
+    script = (ROOT / "scripts" / "enable_gitnexus.ps1").read_text(encoding="utf-8")
+    assert "core.hooksPath" in script
+    assert ".githooks" in script
