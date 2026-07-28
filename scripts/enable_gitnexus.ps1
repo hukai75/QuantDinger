@@ -12,7 +12,7 @@ $git = $gitCommand.Source
 
 $sharedHooksPath = (& $git -C $repoRoot config --local --get core.hooksPath 2>$null | Out-String).Trim()
 $sharedHooksExitCode = $LASTEXITCODE
-if ($sharedHooksExitCode -eq 0 -and $sharedHooksPath -ne ".githooks") {
+if ($sharedHooksExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($sharedHooksPath) -and $sharedHooksPath -ne ".githooks") {
     throw "Refusing to replace the shared repository core.hooksPath '$sharedHooksPath'."
 }
 if ($sharedHooksExitCode -ne 0 -and $sharedHooksExitCode -ne 1) {
@@ -93,13 +93,19 @@ if (-not (Test-Path $gitnexusRoot)) {
 
 $worktreeHooksPath = (& $git -C $repoRoot config --worktree --get core.hooksPath 2>$null | Out-String).Trim()
 $worktreeHooksExitCode = $LASTEXITCODE
-if ($worktreeHooksExitCode -eq 0 -and $worktreeHooksPath -ne ".githooks") {
+if ($worktreeHooksExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($worktreeHooksPath) -and $worktreeHooksPath -ne ".githooks") {
     throw "Refusing to replace the active worktree core.hooksPath '$worktreeHooksPath'."
 }
 if ($worktreeHooksExitCode -ne 0 -and $worktreeHooksExitCode -ne 1) {
     throw "Failed to read the active worktree hooks path."
 }
 
+if ($worktreeHooksExitCode -eq 0 -and [string]::IsNullOrWhiteSpace($worktreeHooksPath)) {
+    & $git -C $repoRoot config --worktree --unset-all core.hooksPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to clear the empty active worktree hooks path."
+    }
+}
 & $git -C $repoRoot config --worktree core.hooksPath .githooks
 if ($LASTEXITCODE -ne 0) {
     throw "Failed to set worktree-local Git hooks path."

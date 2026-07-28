@@ -99,6 +99,41 @@ try {
         throw "Activation was not idempotent for .githooks: $idempotentOutput"
     }
 
+    Add-Content -LiteralPath (Join-Path $mainRoot ".git\config") -Value "`n[core]`n`t hooksPath ="
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $emptySharedOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scriptsRoot "enable_gitnexus.ps1") 2>&1 | Out-String)
+        if ($LASTEXITCODE -ne 0) {
+            throw "Activation did not accept an empty shared hooks path: $emptySharedOutput"
+        }
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    $emptySharedPath = & $git -C $featureRoot config --local --get core.hooksPath 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        throw "Activation did not clear the empty shared hooks path."
+    }
+    if ($LASTEXITCODE -ne 1) {
+        throw "Failed to verify removal of the empty shared hooks path."
+    }
+
+    Invoke-Git @("-C", $featureRoot, "config", "--worktree", "--unset-all", "core.hooksPath")
+    $featureWorktreeConfig = (& $git -C $featureRoot rev-parse --git-path config.worktree | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to resolve the feature worktree configuration file."
+    }
+    Add-Content -LiteralPath $featureWorktreeConfig -Value "`n[core]`n`t hooksPath =   "
+    $whitespaceWorktreeOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scriptsRoot "enable_gitnexus.ps1") 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Activation did not accept a whitespace active worktree hooks path: $whitespaceWorktreeOutput"
+    }
+    $whitespaceWorktreePath = (& $git -C $featureRoot config --worktree --get core.hooksPath | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $whitespaceWorktreePath -ne ".githooks") {
+        throw "Activation did not replace the whitespace active worktree hooks path."
+    }
+
     Invoke-Git @("-C", $featureRoot, "config", "--worktree", "core.hooksPath", "../user-hooks")
     $previousErrorActionPreference = $ErrorActionPreference
     try {
