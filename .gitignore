@@ -98,3 +98,6 @@ docker-compose.override.yml
 
 # Local isolated development worktrees
 .worktrees/
+
+# GitNexus local code-intelligence runtime
+/.gitnexus/
