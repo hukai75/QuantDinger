@@ -17,6 +17,16 @@ def _openai_setting(name: str) -> str:
     return str(load_addon_config().get("openai", {}).get(name, "")).strip()
 
 
+def _dotenv_quote(value: str) -> str:
+    escaped = (
+        value.replace("\\", "\\\\")
+        .replace("\r", "\\r")
+        .replace("\n", "\\n")
+        .replace('"', '\\"')
+    )
+    return f'"{escaped}"'
+
+
 def render_graphiti_env() -> str:
     values = {
         "OPENAI_API_KEY": APIKeys.OPENAI_API_KEY,
@@ -27,7 +37,7 @@ def render_graphiti_env() -> str:
     missing = [key for key, value in values.items() if not str(value or "").strip()]
     if missing:
         raise RuntimeError("Missing Graphiti model settings: " + ", ".join(missing))
-    return "".join(f"{key}={str(value).strip()}\\n" for key, value in values.items())
+    return "".join(f"{key}={_dotenv_quote(str(value).strip())}\n" for key, value in values.items())
 
 
 def main() -> None:
