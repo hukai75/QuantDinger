@@ -182,6 +182,7 @@ services:
     env_file:
       - path: ./graphiti.env
         required: true
+        format: raw
     environment:
       GRAPHITI_TELEMETRY_ENABLED: "false"
       FALKORDB_URI: redis://falkordb:6379

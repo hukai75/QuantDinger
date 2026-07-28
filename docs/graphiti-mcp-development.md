@@ -32,7 +32,7 @@ python scripts/verify_graphiti_mcp.py
 ```
 
 `graphiti.env` is required by Compose and is intentionally ignored. The export
-command fails when any model setting is empty and never prints secret values.
+command fails when any model setting is empty and never prints secret values. Compose loads this file with `format: raw`, so `$`, `${VAR}`, quotes, backslashes, and `#` remain literal. The exporter rejects CR, LF, and NUL values because they cannot be represented safely in a single raw dotenv assignment.
 Graphiti telemetry is disabled by both the generated file and the Compose
 environment override. Do not commit `.env` or `graphiti.env`.
 

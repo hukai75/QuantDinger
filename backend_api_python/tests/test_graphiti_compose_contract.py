@@ -1,7 +1,7 @@
 from pathlib import Path
 
+import pytest
 import yaml
-from dotenv import dotenv_values
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,21 +18,23 @@ def test_graphiti_services_are_private_and_persistent():
     assert "6379" not in " ".join(falkor.get("ports", []))
     assert "graphiti_data:/data" in falkor["volumes"]
     assert graphiti["environment"]["GRAPHITI_TELEMETRY_ENABLED"] == "false"
+    assert graphiti["env_file"] == [{"path": "./graphiti.env", "required": True, "format": "raw"}]
     assert "quantdinger-network" in graphiti["networks"]
     assert "quantdinger-network" in falkor["networks"]
 
 
-def test_graphiti_env_escapes_dotenv_syntax_characters(tmp_path, monkeypatch):
+def test_graphiti_env_preserves_raw_dotenv_characters(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT))
     monkeypatch.syspath_prepend(str(ROOT / "backend_api_python"))
     from app.utils.config_loader import clear_config_cache
     from scripts.export_graphiti_env import render_graphiti_env
 
     values = {
-        "OPENAI_API_KEY": 'key\\value\n# injected=value',
-        "OPENAI_BASE_URL": 'https://example.invalid/v1?note="quoted"',
-        "OPENAI_MODEL": 'model\\name\n"quoted"',
+        "OPENAI_API_KEY": "key\\value#literal",
+        "OPENAI_BASE_URL": 'https://example.invalid/v1?note="quoted"&token=${QD_TEST_INTERPOLATION}',
+        "OPENAI_MODEL": "model\\name$literal",
     }
+    monkeypatch.setenv("QD_TEST_INTERPOLATION", "must-not-be-expanded")
     for key, value in values.items():
         monkeypatch.setenv(key, value)
     clear_config_cache()
@@ -40,7 +42,28 @@ def test_graphiti_env_escapes_dotenv_syntax_characters(tmp_path, monkeypatch):
     target = tmp_path / "graphiti.env"
     target.write_text(render_graphiti_env(), encoding="utf-8")
 
-    assert dotenv_values(target) == {
-        **values,
-        "GRAPHITI_TELEMETRY_ENABLED": "false",
-    }
+    assert target.read_text(encoding="utf-8") == "".join(
+        f"{key}={value}\n" for key, value in {**values, "GRAPHITI_TELEMETRY_ENABLED": "false"}.items()
+    )
+
+
+@pytest.mark.parametrize("invalid", ["line\nbreak", "line\rbreak"])
+def test_graphiti_env_rejects_unsafe_raw_values(invalid, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT))
+    monkeypatch.syspath_prepend(str(ROOT / "backend_api_python"))
+    from app.utils.config_loader import clear_config_cache
+    from scripts.export_graphiti_env import render_graphiti_env
+
+    monkeypatch.setenv("OPENAI_API_KEY", invalid)
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+    clear_config_cache()
+
+    with pytest.raises(ValueError, match="unsafe control character"):
+        render_graphiti_env()
+
+def test_graphiti_env_rejects_null_bytes():
+    from scripts.export_graphiti_env import _validate_raw_value
+
+    with pytest.raises(ValueError, match="unsafe control character"):
+        _validate_raw_value("OPENAI_API_KEY", "null\x00byte")

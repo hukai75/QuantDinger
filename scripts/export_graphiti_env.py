@@ -17,14 +17,9 @@ def _openai_setting(name: str) -> str:
     return str(load_addon_config().get("openai", {}).get(name, "")).strip()
 
 
-def _dotenv_quote(value: str) -> str:
-    escaped = (
-        value.replace("\\", "\\\\")
-        .replace("\r", "\\r")
-        .replace("\n", "\\n")
-        .replace('"', '\\"')
-    )
-    return f'"{escaped}"'
+def _validate_raw_value(key: str, value: str) -> None:
+    if any(character in value for character in ("\r", "\n", "\0")):
+        raise ValueError(f"Graphiti setting {key} contains an unsafe control character.")
 
 
 def render_graphiti_env() -> str:
@@ -37,7 +32,11 @@ def render_graphiti_env() -> str:
     missing = [key for key, value in values.items() if not str(value or "").strip()]
     if missing:
         raise RuntimeError("Missing Graphiti model settings: " + ", ".join(missing))
-    return "".join(f"{key}={_dotenv_quote(str(value).strip())}\n" for key, value in values.items())
+
+    normalized = {key: str(value).strip() for key, value in values.items()}
+    for key, value in normalized.items():
+        _validate_raw_value(key, value)
+    return "".join(f"{key}={value}\n" for key, value in normalized.items())
 
 
 def main() -> None:
@@ -48,4 +47,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
