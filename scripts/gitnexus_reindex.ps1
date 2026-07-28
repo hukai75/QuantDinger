@@ -52,14 +52,14 @@ try {
         exit 0
     }
 
-    $arguments = @("analyze", $repoRoot, "--skip-agents-md")
+    $arguments = @("analyze", $repoRoot, "--skip-agents-md", "--skip-skills")
     if ($Force) {
         $arguments += "--force"
     }
     $previousErrorActionPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = "Continue"
-        & $node $cli @arguments 2>&1 | Tee-Object -FilePath $logPath -Append
+        & $node $cli @arguments 2>&1 | Tee-Object -FilePath $logPath -Append -ErrorAction Stop
         $exitCode = $LASTEXITCODE
     }
     finally {

@@ -12,6 +12,7 @@ def test_gitnexus_runtime_data_is_ignored():
 def test_reindex_wrapper_preserves_agent_rules_and_uses_lock():
     script = (ROOT / "scripts" / "gitnexus_reindex.ps1").read_text(encoding="utf-8")
     assert "--skip-agents-md" in script
+    assert "--skip-skills" in script
     assert "FileShare]::None" in script
     assert ".gitnexus" in script
     assert "analyze" in script
