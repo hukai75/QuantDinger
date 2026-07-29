@@ -164,7 +164,7 @@ $lock = [System.IO.File]::Open(
 )
 ```
 
-When the lock is unavailable, print `GitNexus reindex already running; skipping.` and exit `0`. Invoke:
+When the lock is unavailable, retry for the bounded production wait (300 seconds); if it remains unavailable, exit nonzero so the post-commit hook can warn while keeping the commit successful. Invoke:
 
 ```powershell
 & $node $cli analyze $repoRoot --skip-agents-md 2>&1 |

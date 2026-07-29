@@ -5,6 +5,35 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $git = Resolve-GitExecutable
 Add-GitDirectoryToPath -GitExecutable $git
 
+$hooksPathLines = @(& $git -C $repoRoot config --show-origin --show-scope --get-all core.hooksPath 2>$null)
+$hooksPathExitCode = $LASTEXITCODE
+if ($hooksPathExitCode -eq 1) {
+    $hooksPathLines = @()
+}
+elseif ($hooksPathExitCode -ne 0) {
+    throw "Failed to inspect all configured core.hooksPath values."
+}
+
+$hooksPathEntries = @()
+foreach ($line in $hooksPathLines) {
+    $parts = $line -split "`t", 3
+    if ($parts.Count -ne 3) {
+        throw "Failed to parse core.hooksPath origin information."
+    }
+    $hooksPathEntries += [pscustomobject]@{
+        Scope = $parts[0]
+        Origin = $parts[1]
+        Value = $parts[2]
+    }
+}
+$nonEmptyHooksPathEntries = @($hooksPathEntries | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Value) })
+$isCurrentWorktreeGitNexusState = $nonEmptyHooksPathEntries.Count -eq 1 -and
+    $nonEmptyHooksPathEntries[0].Scope -eq "worktree" -and
+    $nonEmptyHooksPathEntries[0].Value -eq ".githooks"
+if ($nonEmptyHooksPathEntries.Count -gt 0 -and -not $isCurrentWorktreeGitNexusState) {
+    $origins = ($nonEmptyHooksPathEntries | ForEach-Object { "$($_.Scope) $($_.Origin) '$($_.Value)'" }) -join "; "
+    throw "Refusing to replace configured core.hooksPath from $origins. Only the active worktree's existing '.githooks' value is supported."
+}
 $sharedHooksPath = (& $git -C $repoRoot config --local --get core.hooksPath 2>$null | Out-String).Trim()
 $sharedHooksExitCode = $LASTEXITCODE
 if ($sharedHooksExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($sharedHooksPath)) {

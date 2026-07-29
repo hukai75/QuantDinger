@@ -24,7 +24,90 @@ function Invoke-Git {
     }
 }
 
+function Invoke-InheritedHooksPathRefusalCase {
+    param([ValidateSet("global", "command")][string]$Source)
+
+    $root = Join-Path $caseRoot "inherited-$Source"
+    $log = Join-Path $root "external-hook.log"
+    $scripts = Join-Path $root "scripts"
+    $hooks = Join-Path $root ".githooks"
+    $cliFixture = Join-Path $root ".local_tools\gitnexus\node_modules\gitnexus\dist\cli\index.js"
+    $externalHooks = Join-Path $root "external-hooks"
+    $globalConfig = Join-Path $root "isolated-global.gitconfig"
+    $previousGlobal = $env:GIT_CONFIG_GLOBAL
+    $previousNoSystem = $env:GIT_CONFIG_NOSYSTEM
+    $previousConfigCount = $env:GIT_CONFIG_COUNT
+    $previousConfigKey = $env:GIT_CONFIG_KEY_0
+    $previousConfigValue = $env:GIT_CONFIG_VALUE_0
+
+    try {
+        New-Item -ItemType Directory -Force -Path $root, $scripts, $hooks, (Split-Path $cliFixture -Parent), (Join-Path $root ".gitnexus"), $externalHooks | Out-Null
+        Invoke-Git @("init", $root)
+        Invoke-Git @("-C", $root, "config", "user.name", "GitNexus inherited hooks test")
+        Invoke-Git @("-C", $root, "config", "user.email", "gitnexus-inherited@example.invalid")
+        Copy-Item $enableSource (Join-Path $scripts "enable_gitnexus.ps1")
+        Copy-Item $resolverSource (Join-Path $scripts "git_resolver.ps1")
+        New-Item -ItemType File -Force -Path $cliFixture | Out-Null
+        Set-Content -LiteralPath (Join-Path $externalHooks "post-commit") -Value @('#!/bin/sh', 'echo external >> "$GITNEXUS_INHERITED_HOOK_LOG"') -Encoding ascii
+
+        $env:GIT_CONFIG_NOSYSTEM = "1"
+        $env:GITNEXUS_INHERITED_HOOK_LOG = $log
+        if ($Source -eq "global") {
+            $env:GIT_CONFIG_GLOBAL = $globalConfig
+            Remove-Item Env:GIT_CONFIG_COUNT -ErrorAction SilentlyContinue
+            Remove-Item Env:GIT_CONFIG_KEY_0 -ErrorAction SilentlyContinue
+            Remove-Item Env:GIT_CONFIG_VALUE_0 -ErrorAction SilentlyContinue
+            Invoke-Git @("config", "--file", $globalConfig, "core.hooksPath", $externalHooks)
+        }
+        else {
+            Remove-Item Env:GIT_CONFIG_GLOBAL -ErrorAction SilentlyContinue
+            $env:GIT_CONFIG_COUNT = "1"
+            $env:GIT_CONFIG_KEY_0 = "core.hooksPath"
+            $env:GIT_CONFIG_VALUE_0 = $externalHooks
+        }
+
+        Set-Content -LiteralPath (Join-Path $root "before.txt") -Value "before" -NoNewline
+        Invoke-Git @("-C", $root, "add", "before.txt")
+        Invoke-Git @("-C", $root, "commit", "-m", "external hook before enable")
+        Assert-True (Test-Path $log) "$Source post-commit hook did not run before activation."
+
+        $previousErrorActionPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = "Continue"
+            $activationOutput = (& $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts "enable_gitnexus.ps1") 2>&1 | Out-String)
+            $activationExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previousErrorActionPreference
+        }
+        if ($activationExitCode -eq 0) {
+            throw "Activation silently accepted a $Source core.hooksPath: $activationOutput"
+        }
+        $worktreePath = (& $git -C $root config --worktree --get core.hooksPath 2>$null | Out-String).Trim()
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($worktreePath)) {
+            throw "Failed $Source activation changed worktree core.hooksPath to '$worktreePath'."
+        }
+        $entries = @(& $git -C $root config --show-origin --show-scope --get-all core.hooksPath 2>$null)
+        Assert-True (@($entries | Where-Object { $_ -like "$Source`t*" }).Count -eq 1) "Did not preserve the $Source hooksPath origin after refusal."
+
+        Set-Content -LiteralPath (Join-Path $root "after.txt") -Value "after" -NoNewline
+        Invoke-Git @("-C", $root, "add", "after.txt")
+        Invoke-Git @("-C", $root, "commit", "-m", "external hook after refusal")
+        $runs = @(Get-Content -LiteralPath $log)
+        if ($runs.Count -ne 2) { throw "$Source post-commit hook did not run for both real commits." }
+    }
+    finally {
+        if ($null -eq $previousGlobal) { Remove-Item Env:GIT_CONFIG_GLOBAL -ErrorAction SilentlyContinue } else { $env:GIT_CONFIG_GLOBAL = $previousGlobal }
+        if ($null -eq $previousNoSystem) { Remove-Item Env:GIT_CONFIG_NOSYSTEM -ErrorAction SilentlyContinue } else { $env:GIT_CONFIG_NOSYSTEM = $previousNoSystem }
+        if ($null -eq $previousConfigCount) { Remove-Item Env:GIT_CONFIG_COUNT -ErrorAction SilentlyContinue } else { $env:GIT_CONFIG_COUNT = $previousConfigCount }
+        if ($null -eq $previousConfigKey) { Remove-Item Env:GIT_CONFIG_KEY_0 -ErrorAction SilentlyContinue } else { $env:GIT_CONFIG_KEY_0 = $previousConfigKey }
+        if ($null -eq $previousConfigValue) { Remove-Item Env:GIT_CONFIG_VALUE_0 -ErrorAction SilentlyContinue } else { $env:GIT_CONFIG_VALUE_0 = $previousConfigValue }
+    }
+}
+
 try {
+    Invoke-InheritedHooksPathRefusalCase -Source global
+    Invoke-InheritedHooksPathRefusalCase -Source command
     New-Item -ItemType Directory -Force -Path $mainRoot | Out-Null
     Invoke-Git @("init", $mainRoot)
     Invoke-Git @("-C", $mainRoot, "config", "user.name", "GitNexus test")
