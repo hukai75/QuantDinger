@@ -24,6 +24,7 @@
 .env.*.local
 backend.env
 backend_api_python/.env
+graphiti.env
 .codex-review/
 
 # ========================
